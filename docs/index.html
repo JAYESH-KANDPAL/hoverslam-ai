@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hoverslam AI — Autonomous 6-DOF Rocket Landing Physics</title>
+  <title>Hoverslam AI — Deterministic 6-DOF Rocket Landing Engine</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -12,26 +12,27 @@
 <body>
   <canvas id="gl-canvas"></canvas>
 
-  <!-- Minimalist Borderless Kavan-Style HUD -->
   <div id="hud">
-    <!-- Top-Left 1-Line Telemetry Strip -->
+    <!-- Top-Left 1-Line Deterministic Telemetry Strip -->
     <div id="telemetry-strip">
+      SEED #<span id="t-seed">4821</span>
+      <span class="pipe">|</span>
       T+ <span id="t-time">0.00s</span>
       <span class="pipe">|</span>
       ALT: <span id="t-alt">1650.0 m</span>
       <span class="pipe">|</span>
       Vz: <span id="t-vz">-140.0 m/s</span>
       <span class="pipe">|</span>
-      MACH: <span id="t-mach">0.42</span>
+      3&sigma; EKF ERR: <span id="t-ekf">0.00 m</span>
       <span class="pipe">|</span>
-      MASS: <span id="t-mass">35,400 kg</span>
-      <span class="pipe">|</span>
-      3σ EKF ERR: <span id="t-ekf">0.00 m</span>
+      CPU STEP: <span id="t-cpu">1.4 &mu;s</span> (0 B ALLOC)
     </div>
 
-    <!-- Top-Right Subtle Phase + GitHub Icon -->
+    <!-- Top-Right Engine Badge, New Scenario Trigger & GitHub Link -->
     <div id="top-right">
+      <span id="runtime-badge">C++20 WASM</span>
       <span id="phase-tag">AERO GLIDE</span>
+      <button id="btn-new-seed" class="ghost-btn" title="Spawn a new randomized deterministic entry scenario">[N] New Entry Scenario</button>
       <a href="https://github.com/JAYESH-KANDPAL/hoverslam-ai" target="_blank" rel="noopener" title="View C++20 Source on GitHub" aria-label="GitHub Repository">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.69-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.67 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.4-2.69 5.38-5.25 5.66.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.79.55C20.22 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/>
@@ -39,35 +40,38 @@
       </a>
     </div>
 
-    <!-- Bottom-Left Live-Substituting Real Equations Overlay -->
+    <!-- Bottom-Left Dynamic Phase-Highlighted Equation Cards -->
     <div id="equations">
-      <div class="eq-item">
-        <div class="eq-title">Tsiolkovsky Variable Mass</div>
-        <div class="eq-math">
-          <span class="sym">m&#775;</span> = &minus;<span class="frac"><span class="num">F<sub>T</sub></span><span class="den">I<sub>sp</sub>g<sub>0</sub></span></span>
-          = <strong id="eq-mdot" class="amber">0.0 kg/s</strong>
-          <span class="eq-dim">(&Delta;v<sub>rem</sub> = <span id="eq-dv">0</span> m/s)</span>
-        </div>
-      </div>
-
-      <div class="eq-item">
-        <div class="eq-title">Dynamic Pressure &amp; Aero Drag</div>
+      <div class="eq-card" id="card-aero">
+        <div class="eq-title">Dynamic Pressure &amp; Grid-Fin Lift</div>
         <div class="eq-math">
           <span class="sym">q</span> = &frac12;&rho;(h)v&sup2;
           = <strong id="eq-q" class="cyan">0.00 kPa</strong>
-          <span class="eq-dim">(F<sub>fin</sub> = <span id="eq-fin">0</span> kN &middot; V<sub>wind</sub> = <span id="eq-wind">0.0</span> m/s)</span>
+          <span class="eq-dim">(F<sub>fin</sub> = <span id="eq-fin">0.0</span> kN)</span>
         </div>
+        <div class="eq-note">Aerodynamic grid fins bleed crossrange error without consuming propellant</div>
       </div>
 
-      <div class="eq-item">
+      <div class="eq-card" id="card-ekf">
         <div class="eq-title">15-State ES-EKF Covariance Trace</div>
         <div class="eq-math">
           tr(P<sub>pos</sub>) = <strong id="eq-trp" class="cyan">0.000 m&sup2;</strong>
           <span id="gps-state" class="gps-lock">[GPS LOCK]</span>
         </div>
+        <div class="eq-note">Joseph-form covariance update bounds IMU drift during GNSS denial</div>
       </div>
 
-      <div class="eq-item">
+      <div class="eq-card" id="card-tsio">
+        <div class="eq-title">Tsiolkovsky Variable-Mass Depletion</div>
+        <div class="eq-math">
+          <span class="sym">m&#775;</span> = &minus;<span class="frac"><span class="num">F<sub>T</sub></span><span class="den">I<sub>sp</sub>g<sub>0</sub></span></span>
+          = <strong id="eq-mdot" class="amber">0.0 kg/s</strong>
+          <span class="eq-dim">(&Delta;v<sub>rem</sub> = <span id="eq-dv">0</span> m/s)</span>
+        </div>
+        <div class="eq-note">Closed-form optimal guidance hits 0 m/s at 0 m altitude under surging TWR</div>
+      </div>
+
+      <div class="eq-card" id="card-zem">
         <div class="eq-title">ZEM / ZEV Optimal Guidance</div>
         <div class="eq-math">
           <span class="sym"><b>a</b></span><sub>cmd</sub> =
@@ -76,28 +80,47 @@
           <span class="frac"><span class="num">2<b>ZEV</b></span><span class="den">t<sub>go</sub></span></span>
           = <strong id="eq-acmd" class="white">[0.0, 0.0, 0.0] m/s&sup2;</strong>
         </div>
+        <div class="eq-note">Shrinking ground-plane ballistic miss vector to 0.00 m at 500 Hz</div>
       </div>
     </div>
 
-    <!-- Bottom-Right Minimal Vector Legend & Key Hints -->
-    <div id="corner-legend">
-      <div>
-        <span class="swatch cyan"></span>Grid-Fin Aero &nbsp;
-        <span class="swatch amber"></span>TVC Thrust &nbsp;
-        <span class="swatch magenta"></span>Wind Shear &nbsp;
-        <span class="swatch white"></span>3&sigma; EKF
+    <!-- Bottom-Right Compact Phase-Space Curve (h vs Vz) + Legend -->
+    <div id="phase-space-wrap">
+      <div class="ps-head">
+        <span>HOVERSLAM PHASE SPACE (h vs V<sub>z</sub>)</span>
+        <span class="ps-sub">dashed = suicide-burn curve</span>
       </div>
-      <div class="hints">[H] HUD &middot; [Space] Pause &middot; [1/2/3] Cam &middot; [0] Auto</div>
+      <canvas id="phase-canvas" width="236" height="132"></canvas>
+      <div class="corner-hints">
+        <span class="swatch cyan"></span>Grid-Fin
+        <span class="swatch amber"></span>TVC
+        <span class="swatch magenta"></span>Wind
+        <span class="swatch green"></span>ZEM Arc
+        <br />
+        [Space] Pause &middot; [G] Ghost &middot; [N] New Seed &middot; [H] HUD &middot; [0-3] Cam
+      </div>
     </div>
 
-    <!-- Subtle Touchdown Verdict Flash (fades automatically on relaunch) -->
+    <!-- Minimalist Locked Touchdown Verdict -->
     <div id="touchdown-toast">
       <div id="td-title">TOUCHDOWN CONFIRMED</div>
-      <div id="td-stats">0.0 m &middot; 0.0 m/s &middot; 0.0&deg;</div>
+      <div id="td-stats">0.00 m POS ERR &middot; -0.0 m/s Vz &middot; 0.0&deg; TILT</div>
+      <div class="td-sub">Scrub timeline below to inspect any millisecond &middot; Press [N] for new entry scenario</div>
+    </div>
+
+    <!-- Bottom Full-Width Minimal Timeline Scrubber with Automatic Event Pins -->
+    <div id="timeline-bar">
+      <span id="tl-cur" class="tl-time">T+ 0.00s</span>
+      <div class="tl-track-wrap">
+        <input id="tl-slider" type="range" min="0" max="0" value="0" step="1" aria-label="Flight Timeline Scrubber" />
+        <div id="tl-pins"></div>
+      </div>
+      <span id="tl-end" class="tl-time">--</span>
     </div>
   </div>
 
   <script src="engine.js"></script>
+  <script src="hoverslam.js" onerror="window.__noWasm=true"></script>
   <script type="module" src="scene.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-name: C++20 Build & Zero-Alloc Check
+name: C++20 Build, CTest & Zero-Alloc Benchmarks
 
 on:
   push:
@@ -7,15 +7,29 @@ on:
     branches: [ main ]
 
 jobs:
-  build-and-bench:
+  build-test-bench:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure CMake
+      - name: Configure CMake (Release)
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
-      - name: Build
+      - name: Build all C++20 targets
         run: cmake --build build -j
-      - name: Run zero-allocation nanosecond benchmark (1,000 flights)
+      - name: Run CTest mathematical invariant suite
+        run: ctest --test-dir build --output-on-failure
+      - name: Run 1,000,000-step zero-allocation nanosecond benchmark
+        run: ./build/bench_gnc
+      - name: Run 1,000-flight CEP50/CEP95 Monte Carlo benchmark
         run: ./build/bench_physics
-      - name: Run headless landing trace
-        run: ./build/hoverslam_app
+
+  wasm-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+      - name: Compile C++20 core to hoverslam.wasm
+        run: |
+          emcmake cmake -B build_wasm -DCMAKE_BUILD_TYPE=Release
+          cmake --build build_wasm --target hoverslam_wasm -j
+          ls -lh build_wasm/hoverslam.js build_wasm/hoverslam.wasm

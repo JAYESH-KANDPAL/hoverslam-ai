@@ -1,0 +1,38 @@
+name: Build WASM & Deploy GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+      - name: Compile C++20 Core -> hoverslam.wasm
+        run: |
+          emcmake cmake -B build_wasm -DCMAKE_BUILD_TYPE=Release
+          cmake --build build_wasm --target hoverslam_wasm -j
+          cp build_wasm/hoverslam.js build_wasm/hoverslam.wasm docs/
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

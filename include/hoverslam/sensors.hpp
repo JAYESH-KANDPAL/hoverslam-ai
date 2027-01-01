@@ -90,7 +90,7 @@ public:
         GpsMeasurement m{};
         // 10 Hz update when physics runs at 500 Hz (every 50 ticks)
         const bool is_due = (tick_ % 50) == 0;
-        const bool in_blackout = dropout_enabled && (altitude_m > 180.0 && altitude_m < 900.0);
+        const bool in_blackout = dropout_enabled && (altitude_m >= 250.0 && altitude_m <= 600.0);
         if (is_due && !in_blackout) {
             m.valid = true;
             m.pos = true_pos + Vec3{
