@@ -6,6 +6,7 @@
 
 #include "hoverslam/sim.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
