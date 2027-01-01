@@ -12,6 +12,8 @@ struct GuidanceTelemetry {
     double z_burn = 0.0;            // suicide-burn ignition altitude (m)
     double ignition_margin = 0.0;   // z - z_burn (m)
     double mpc_cost = 0.0;          // receding-horizon quadratic cost J
+    Vec3 zem{};                     // Zero-Effort-Miss vector (m)
+    Vec3 zev{};                     // Zero-Effort-Velocity vector (m/s)
     Vec3 cmd_accel_world{};         // commanded net acceleration (m/s^2)
     double cmd_throttle = 0.0;
     double aero_authority = 0.0;    // [0, 1] grid fin vs TVC split
@@ -136,6 +138,8 @@ public:
 
                 const Vec3 zem = target_pos - (pos_est + vel_est * t_go);
                 const Vec3 zev = target_vel - vel_est;
+                telem.zem = zem;
+                telem.zev = zev;
 
                 // Optimal energy-minimizing acceleration command (grav-compensated)
                 double a_x = (6.0 * zem.x) / (t_go * t_go) - (2.0 * zev.x) / t_go;

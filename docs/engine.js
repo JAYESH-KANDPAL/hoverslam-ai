@@ -309,7 +309,11 @@ class ErrorStateEKF {
 
   updateSigmas() {
     const P = this.P;
-    this.sigmaPos = Math.sqrt(Math.max(0, P[0] + P[16] + P[32]));
+    this.sigmaPosX = Math.sqrt(Math.max(0, P[0]));
+    this.sigmaPosY = Math.sqrt(Math.max(0, P[16]));
+    this.sigmaPosZ = Math.sqrt(Math.max(0, P[32]));
+    this.posCovTrace = Math.max(0, P[0] + P[16] + P[32]);
+    this.sigmaPos = Math.sqrt(this.posCovTrace);
     this.sigmaVel = Math.sqrt(Math.max(0, P[48] + P[64] + P[80]));
     this.sigmaAttDeg = Math.sqrt(Math.max(0, P[96] + P[112] + P[128])) * RAD2DEG;
   }
@@ -470,14 +474,14 @@ class HoverslamSim {
 
   defaultScenario() {
     return {
-      initPos: { x: 185, y: -95, z: 1620 },
-      initVel: { x: -24, y: 12, z: -138 },
+      initPos: { x: 195, y: -110, z: 1650 },
+      initVel: { x: -24, y: 13, z: -140 },
       initEulerDeg: { x: -6, y: 11, z: 18 },
       initOmega: { x: 0.02, y: -0.03, z: 0.01 },
       initFuelMass: 9800,
-      wind: { baseX: 8.5, baseY: -3.2, gustsEnabled: true, gustAmp: 6.5 },
-      sensorNoiseScale: 1.0,
-      gpsDropout: false,
+      wind: { baseX: 11.2, baseY: -5.4, gustsEnabled: true, gustAmp: 4.5 },
+      sensorNoiseScale: 1.15,
+      gpsDropout: true,
       seed: 20270101,
     };
   }
@@ -527,6 +531,8 @@ class HoverslamSim {
       tGo: 0, zBurn: 0, ignitionMargin: 0, mpcCost: 0,
       cmdThrottle: 0, aeroAuthority: 0, ekfPosErr: 0, ekfVelErr: 0,
       ekfAttErrDeg: 0, gpsBlackout: false, dvRemaining: tsiolkovskyDv(this.params, this.truth.fuelMass),
+      zem: v3(), zev: v3(), aCmdWorld: v3(), mach: 0, rho: airDensity(this.params, scenario.initPos.z),
+      finForceMag: 0,
     };
     this.lastCmd = { engineOn: false, throttle: 0, gimbalX: 0, gimbalY: 0, finX: 0, finY: 0, finRoll: 0 };
     this.result = { landed: false, success: false, posErr: 0, vz: 0, vh: 0, tiltDeg: 0, fuelRem: 0, ekfErr: 0, duration: 0 };
@@ -650,10 +656,15 @@ class HoverslamSim {
         const lx = clamp(-0.08 * pos.x - 0.19 * vel.x, -0.32, 0.32);
         const ly = clamp(-0.08 * pos.y - 0.19 * vel.y, -0.32, 0.32);
         desiredUp = vNormalize({ x: lx, y: ly, z: 1 });
+        this.telem.zem = { x: -(pos.x + vel.x * tGo), y: -(pos.y + vel.y * tGo), z: -(pos.z + vel.z * tGo) };
+        this.telem.zev = { x: -vel.x, y: -vel.y, z: -vel.z };
+        this.telem.aCmdWorld = { x: lx * K_G0, y: ly * K_G0, z: 0 };
       } else {
         const targetVz = z < 12 ? -1.4 : -0.8;
         const zem = { x: -(pos.x + vel.x * tGo), y: -(pos.y + vel.y * tGo), z: -(pos.z + vel.z * tGo) };
         const zev = { x: -vel.x, y: -vel.y, z: targetVz - vel.z };
+        this.telem.zem = zem;
+        this.telem.zev = zev;
         let ax = (6 * zem.x) / (tGo * tGo) - (2 * zev.x) / tGo;
         let ay = (6 * zem.y) / (tGo * tGo) - (2 * zev.y) / tGo;
 
@@ -691,6 +702,7 @@ class HoverslamSim {
         desiredUp = vNormalize(aThrust);
         desiredThrottle = clamp((vNorm(aThrust) * mass) / p.maxThrust, p.minThrottle, 1);
         cmd.engineOn = fuel > 0 && z > 0.25;
+        this.telem.aCmdWorld = { ...aThrust };
         if (Math.hypot(pos.x, pos.y) > 120 && z < 80) {
           desiredUp = vNormalize({ x: 0.35 * desiredUp.x, y: 0.35 * desiredUp.y, z: desiredUp.z });
         }
@@ -793,8 +805,11 @@ class HoverslamSim {
     };
     this.ekf.predict(imu, dt);
 
-    const blackout = this.scenario.gpsDropout && s.pos.z > 180 && s.pos.z < 900;
+    const blackout = this.scenario.gpsDropout && s.pos.z >= 250 && s.pos.z <= 600;
     this.telem.gpsBlackout = blackout;
+    this.telem.rho = airDensity(p, s.pos.z);
+    this.telem.mach = vNorm(s.vel) / 340.29;
+    this.telem.finForceMag = 4.0 * Math.min(s.qDyn, 95000) * p.finArea * p.finClAlpha * Math.hypot(s.act.finX, s.act.finY);
     if (this.tick % 50 === 0 && !blackout) {
       this.ekf.updateGps({
         valid: true,

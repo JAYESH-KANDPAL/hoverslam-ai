@@ -15,7 +15,7 @@ jobs:
         run: cmake -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build -j
-      - name: Run zero-allocation benchmark & Monte Carlo
-        run: ./build/hoverslam_bench
+      - name: Run zero-allocation nanosecond benchmark (1,000 flights)
+        run: ./build/bench_physics
       - name: Run headless landing trace
         run: ./build/hoverslam_app

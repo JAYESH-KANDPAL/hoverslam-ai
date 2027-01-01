@@ -21,6 +21,10 @@ endif()
 add_executable(hoverslam_bench src/bench.cpp)
 target_link_libraries(hoverslam_bench PRIVATE hoverslam_core)
 
+# Standalone nanosecond latency + 1,000-flight CEP50/CEP95 benchmark
+add_executable(bench_physics benchmarks/bench_physics.cpp)
+target_link_libraries(bench_physics PRIVATE hoverslam_core)
+
 # Desktop runner (headless fallback or OpenGL 3.3 + ImGui)
 add_executable(hoverslam_app src/main.cpp)
 target_link_libraries(hoverslam_app PRIVATE hoverslam_core)
