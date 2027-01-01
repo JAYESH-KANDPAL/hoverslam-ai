@@ -1,0 +1,11 @@
+build/
+build_*/
+*.o
+*.obj
+*.exe
+*.so
+*.pyd
+*.wasm
+__pycache__/
+.vscode/
+.DS_Store
